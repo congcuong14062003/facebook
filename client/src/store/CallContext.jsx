@@ -37,6 +37,22 @@ const endReasonLabel = {
   DISCONNECTED: "Kết nối cuộc gọi đã mất",
 };
 
+const mediaErrorMessage = (error) => {
+  if (["NotFoundError", "DevicesNotFoundError"].includes(error?.name)) {
+    return "Không tìm thấy micro hoặc camera. Hãy kiểm tra thiết bị trong Cài đặt Windows.";
+  }
+  if (["NotAllowedError", "PermissionDeniedError"].includes(error?.name)) {
+    return "Bạn cần cho phép ConnectHub truy cập micro/camera trong trình duyệt.";
+  }
+  if (["NotReadableError", "TrackStartError"].includes(error?.name)) {
+    return "Micro hoặc camera đang được ứng dụng khác sử dụng.";
+  }
+  if (error?.name === "OverconstrainedError") {
+    return "Thiết bị không hỗ trợ cấu hình âm thanh/video được yêu cầu.";
+  }
+  return error?.message || "Không thể mở micro hoặc camera.";
+};
+
 function CallOverlay({
   call,
   localStream,
@@ -263,14 +279,26 @@ export function CallProvider({ children }) {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error("Trình duyệt không hỗ trợ truy cập micro hoặc camera");
     }
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: true,
-      video: mode === "VIDEO",
-    });
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: mode === "VIDEO",
+      });
+    } catch (error) {
+      if (mode !== "VIDEO" || !["NotFoundError", "DevicesNotFoundError"].includes(error?.name)) {
+        throw error;
+      }
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: false,
+      });
+      show("Không tìm thấy camera, cuộc gọi sẽ tiếp tục bằng micro", "info");
+    }
     localStreamRef.current = stream;
     setLocalStream(stream);
     return stream;
-  }, []);
+  }, [show]);
 
   const startCall = useCallback(
     async ({ conversationId, peer, mode = "AUDIO" }) => {
@@ -305,7 +333,7 @@ export function CallProvider({ children }) {
         );
       } catch (error) {
         finishLocally();
-        show(error.name === "NotAllowedError" ? "Bạn cần cho phép truy cập micro/camera" : error.message, "error");
+        show(mediaErrorMessage(error), "error");
       }
     },
     [finishLocally, getMedia, show, updateCall],
@@ -335,7 +363,7 @@ export function CallProvider({ children }) {
     } catch (error) {
       getSocket().emit("call:reject", { callId: current.id, reason: "MEDIA_DENIED" });
       finishLocally();
-      show(error.name === "NotAllowedError" ? "Bạn cần cho phép truy cập micro/camera" : error.message, "error");
+      show(mediaErrorMessage(error), "error");
     }
   }, [createPeerConnection, finishLocally, getMedia, show, updateCall]);
 

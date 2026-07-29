@@ -1,0 +1,16 @@
+{
+  "name": "connecthub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ConnectHub - mạng xã hội full-stack dành cho cộng đồng Việt",
+  "scripts": {
+    "dev": "concurrently \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "test": "npm --prefix server test",
+    "install:all": "npm install --prefix server && npm install --prefix client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
+

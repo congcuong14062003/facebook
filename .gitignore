@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.local
+coverage/
+server/uploads/*
+!server/uploads/.gitkeep
+server/prisma/dev.db
+*.log
+.DS_Store
+
